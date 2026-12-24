@@ -1,0 +1,1177 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050612">
+<title>BEAT DESCENT — 차트 만들기</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --cyan: #39e6ff;
+    --pink: #ff4d9d;
+    --yellow: #ffd84a;
+    --ink: #f4f6ff;
+    --muted: #98a1c2;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background: #04050d;
+    color: var(--ink);
+    font-family: Pretendard, "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  button { font: inherit; }
+
+  #bgfx {
+    position: fixed; inset: 0; overflow: hidden; pointer-events: none;
+    background: radial-gradient(ellipse at 50% 0%, #111638 0%, #060817 52%, #03040b 100%);
+  }
+  #bgfx i {
+    position: absolute; border-radius: 50%; filter: blur(90px); opacity: .4;
+    animation: drift 15s ease-in-out infinite alternate;
+  }
+  #bgfx i:nth-child(1) { width: 46vw; height: 46vw; background: #1b5cff; left: -15vw; top: -15vw; }
+  #bgfx i:nth-child(2) { width: 38vw; height: 38vw; background: #ff2f8e; right: -10vw; top: 10vh; animation-duration: 19s; }
+  #bgfx i:nth-child(3) { width: 34vw; height: 34vw; background: #ffc83d; left: 20vw; bottom: -18vw; opacity: .22; animation-duration: 21s; }
+  @keyframes drift { to { transform: translate3d(4vw, 3vh, 0) scale(1.12); } }
+
+  #app {
+    position: relative; z-index: 1;
+    width: min(100vw, 720px); min-height: 100dvh; margin: 0 auto;
+    padding: calc(26px + env(safe-area-inset-top)) clamp(16px, 5vw, 30px) 46px;
+    display: flex; flex-direction: column; gap: 18px;
+  }
+  @media (min-width: 760px) {
+    #app { box-shadow: 0 0 0 1px rgba(255,255,255,.06), 0 0 110px rgba(0,0,0,.65); background: linear-gradient(180deg, #0a0d22 0%, #060817 60%, #04050e 100%); }
+  }
+
+  .eyebrow { margin: 0 0 8px; font-size: 10.5px; font-weight: 700; letter-spacing: .18em; color: #8d96be; text-transform: uppercase; }
+  h1 {
+    margin: 0; font: 900 italic clamp(34px, 8vw, 52px)/.98 "Arial Black", Bahnschrift, "Segoe UI", sans-serif;
+    letter-spacing: -.01em; color: #fff; text-shadow: 0 0 34px rgba(110,140,255,.35);
+  }
+  h1 em {
+    font-style: italic;
+    background: linear-gradient(90deg, #39e6ff 0%, #ff4d9d 52%, #ffd84a 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .tagline { margin: 12px 0 0; font-size: clamp(13px, 2.8vw, 15px); line-height: 1.6; color: #b6bedc; word-break: keep-all; }
+
+  /* ---------- drop zone ---------- */
+  .drop {
+    position: relative; border-radius: 22px; cursor: pointer;
+    border: 2px dashed rgba(120,150,255,.35);
+    background: linear-gradient(160deg, rgba(57,230,255,.07), rgba(255,77,157,.06) 55%, rgba(255,216,74,.05));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
+    padding: 30px 20px; text-align: center;
+    transition: border-color .18s ease, background .18s ease, transform .18s ease;
+  }
+  .drop:hover, .drop.hot { border-color: rgba(120,220,255,.85); background: linear-gradient(160deg, rgba(57,230,255,.14), rgba(255,77,157,.11) 55%, rgba(255,216,74,.08)); }
+  .drop.hot { transform: scale(1.012); }
+  .drop-icon {
+    width: 62px; height: 62px; margin: 0 auto 12px; border-radius: 50%;
+    display: grid; place-items: center; font: 900 30px/1 "Arial Black", Bahnschrift, sans-serif; color: #06101f;
+    background: linear-gradient(135deg, #5beaff, #ff7ab8 55%, #ffe178);
+    box-shadow: 0 8px 30px rgba(255,120,180,.35);
+  }
+  .drop-title { margin: 0; font-size: 17px; font-weight: 800; color: #fff; }
+  .drop-sub { margin: 6px 0 0; font-size: 12.5px; color: #9aa3c7; }
+  .drop-formats { margin: 12px 0 0; font-size: 11px; color: #737da3; letter-spacing: .04em; }
+
+  /* ---------- panel ---------- */
+  .panel {
+    display: flex; flex-direction: column; gap: 14px;
+    padding: 18px; border-radius: 22px;
+    background: linear-gradient(160deg, rgba(255,255,255,.055), rgba(255,255,255,.02));
+    border: 1px solid rgba(255,255,255,.09);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
+  }
+  .panel.hidden { display: none; }
+
+  .file-row { display: flex; align-items: center; gap: 12px; }
+  .file-badge {
+    flex: 0 0 auto; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center;
+    background: rgba(57,230,255,.14); border: 1px solid rgba(57,230,255,.35);
+    color: var(--cyan); font-weight: 900; font-size: 13px;
+  }
+  .file-info { min-width: 0; }
+  .file-name { font-size: 14.5px; font-weight: 800; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file-meta { margin-top: 3px; font-size: 11.5px; color: #8e97bb; font-variant-numeric: tabular-nums; }
+  .mini {
+    flex: 0 0 auto; appearance: none; cursor: pointer;
+    padding: 8px 14px; border-radius: 99px; font-size: 12.5px; font-weight: 700;
+    color: #cdd5f2; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.16);
+    transition: background .15s ease;
+  }
+  .mini:hover { background: rgba(255,255,255,.13); }
+
+  .settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+  .field { display: flex; flex-direction: column; gap: 7px; }
+  .field > label { font-size: 10.5px; font-weight: 800; letter-spacing: .14em; color: #8e97bd; text-transform: uppercase; }
+  .seg { display: flex; gap: 6px; }
+  .seg button, .chip {
+    appearance: none; border: 1px solid rgba(255,255,255,.12); cursor: pointer;
+    background: rgba(255,255,255,.05); color: #b6bedc;
+    padding: 9px 12px; border-radius: 12px; font-size: 13px; font-weight: 700;
+    transition: background .15s ease, color .15s ease, border-color .15s ease;
+  }
+  .seg button:hover, .chip:hover { background: rgba(255,255,255,.1); color: #fff; }
+  .seg button.on, .chip.on {
+    background: linear-gradient(100deg, rgba(57,230,255,.24), rgba(255,77,157,.24));
+    border-color: rgba(140,220,255,.6); color: #fff;
+  }
+  .seg button:focus-visible, .chip:focus-visible, .cta:focus-visible, .ghost:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+  .bpm-row { display: flex; gap: 6px; }
+  .bpm-row input {
+    flex: 1 1 auto; min-width: 0; appearance: none;
+    background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.12); border-radius: 12px;
+    color: #fff; padding: 9px 12px; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums;
+  }
+  .bpm-row input:focus { outline: none; border-color: rgba(57,230,255,.7); }
+  .bpm-row input::-webkit-outer-spin-button, .bpm-row input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .bpm-row input[type=number] { -moz-appearance: textfield; }
+
+  /* ---------- progress ---------- */
+  .progress { height: 8px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; }
+  .progress > div {
+    height: 100%; width: 0; border-radius: inherit;
+    background: linear-gradient(90deg, #39e6ff, #ff4d9d 55%, #ffd84a);
+    box-shadow: 0 0 12px rgba(255,120,180,.6);
+    transition: width .2s ease;
+  }
+  .status { margin: 0; font-size: 12.5px; line-height: 1.5; color: #a3accb; word-break: keep-all; }
+  .status b { color: #e9edff; }
+  .status.error { color: #ff8797; }
+  .status.ok { color: #7df2c8; }
+
+  /* ---------- stats ---------- */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; }
+  .stat {
+    padding: 11px 8px; border-radius: 14px; text-align: center;
+    background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.07);
+  }
+  .stat span { display: block; margin-bottom: 6px; font-size: 9.5px; font-weight: 700; letter-spacing: .08em; color: #8c96bb; }
+  .stat b { display: block; font: 700 18px/1 Bahnschrift, "Segoe UI", sans-serif; color: #f4f6ff; font-variant-numeric: tabular-nums; }
+  .stat.l0 b { color: #7ff0ff; }
+  .stat.l1 b { color: #ff9ecb; }
+  .stat.l2 b { color: #ffe68a; }
+
+  #preview { width: 100%; height: 104px; display: block; border-radius: 14px; background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.07); }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .cta {
+    appearance: none; -webkit-appearance: none; border: 0; cursor: pointer; flex: 1 1 220px;
+    padding: 15px 26px; border-radius: 99px;
+    font: 800 16px/1 Pretendard, "Noto Sans KR", "Malgun Gothic", sans-serif; letter-spacing: .02em; color: #080a18;
+    background: linear-gradient(100deg, #5beaff 0%, #ff7ab8 50%, #ffe178 100%);
+    box-shadow: 0 10px 34px rgba(255,90,160,.3), inset 0 0 0 1px rgba(255,255,255,.35);
+    transition: transform .14s ease, filter .14s ease, opacity .14s ease;
+  }
+  .cta:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.06); }
+  .cta:active:not(:disabled) { transform: translateY(1px) scale(.985); }
+  .cta:disabled { opacity: .5; cursor: not-allowed; filter: saturate(.35); }
+  .ghost {
+    appearance: none; cursor: pointer; flex: 1 1 160px;
+    padding: 15px 22px; border-radius: 99px;
+    font: 700 15px/1 Pretendard, "Noto Sans KR", "Malgun Gothic", sans-serif; color: #cdd5f2;
+    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.16);
+    transition: background .15s ease, transform .14s ease;
+  }
+  .ghost:hover:not(:disabled) { background: rgba(255,255,255,.12); transform: translateY(-2px); }
+  .ghost:disabled { opacity: .45; cursor: not-allowed; }
+
+  .footnote { margin: 0; font-size: 11px; line-height: 1.55; color: #737da3; word-break: keep-all; }
+  .footnote.ok { color: #79e7c4; }
+  .footnote.error { color: #ff8797; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 11.5px; color: #9aa3c7; }
+  .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+  .legend .c0 { background: #39e6ff; box-shadow: 0 0 8px #39e6ff; }
+  .legend .c1 { background: #ff4d9d; box-shadow: 0 0 8px #ff4d9d; }
+  .legend .c2 { background: #ffd84a; box-shadow: 0 0 8px #ffd84a; }
+
+  .drop.hidden { display: none; }
+  @media (prefers-reduced-motion: reduce) { #bgfx i { animation: none; } }
+</style>
+</head>
+<body>
+
+<div id="bgfx" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<div id="app">
+  <header>
+    <p class="eyebrow">BEAT DESCENT · CHART MAKER</p>
+    <h1>음악을 <em>게임</em>으로</h1>
+    <p class="tagline">
+      음악 파일을 끌어다 놓으면 저음·중음·고음 3개 주파수 대역의 변화를 분석해서
+      <b>BEAT DESCENT</b>와 똑같은 방식의 리듬게임 HTML 파일을 만들어 드려요.
+    </p>
+  </header>
+
+  <section id="drop" class="drop" role="button" tabindex="0" aria-label="음악 파일 선택">
+    <div class="drop-icon" aria-hidden="true">♪</div>
+    <p class="drop-title">음악 파일을 여기에 끌어다 놓으세요</p>
+    <p class="drop-sub">혹은 클릭해서 파일 선택</p>
+    <p class="drop-formats">MP3 · WAV · M4A · OGG · FLAC · WEBM</p>
+    <input type="file" id="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.flac,.webm,.opus" hidden>
+  </section>
+
+  <section id="panel" class="panel hidden" aria-label="차트 설정">
+    <div class="file-row">
+      <div class="file-badge" aria-hidden="true">♪</div>
+      <div class="file-info">
+        <div class="file-name" id="fileName">—</div>
+        <div class="file-meta" id="fileMeta">—</div>
+      </div>
+      <button type="button" id="changeBtn" class="mini">다른 곡</button>
+    </div>
+
+    <div class="settings">
+      <div class="field">
+        <label id="diffLabel">난이도</label>
+        <div class="seg" id="diffSeg" role="group" aria-labelledby="diffLabel">
+          <button type="button" data-diff="easy">쉬움</button>
+          <button type="button" data-diff="normal" class="on">보통</button>
+          <button type="button" data-diff="hard">어려움</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="bpmInput">BPM (비워두면 자동 감지)</label>
+        <div class="bpm-row">
+          <input type="number" id="bpmInput" min="40" max="300" step="0.1" inputmode="decimal" placeholder="자동">
+          <button type="button" id="bpmAuto" class="chip on">자동</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="progress" aria-hidden="true"><div id="bar"></div></div>
+    <p class="status" id="status">파일을 기다리는 중이에요.</p>
+
+    <div class="stats hidden" id="stats">
+      <div class="stat"><span>BPM</span><b id="sBpm">—</b></div>
+      <div class="stat"><span>노트</span><b id="sNotes">—</b></div>
+      <div class="stat"><span>길이</span><b id="sLen">—</b></div>
+      <div class="stat l0"><span>LOW</span><b id="sL0">—</b></div>
+      <div class="stat l1"><span>MID</span><b id="sL1">—</b></div>
+      <div class="stat l2"><span>HIGH</span><b id="sL2">—</b></div>
+    </div>
+
+    <canvas id="preview" aria-label="노트 배치 미리보기"></canvas>
+    <div class="legend" aria-hidden="true">
+      <span><i class="c0"></i>LOW · 저음/킥</span>
+      <span><i class="c1"></i>중음/MID · 스네어</span>
+      <span><i class="c2"></i>HIGH · 하이햇</span>
+    </div>
+
+    <div class="actions">
+      <button type="button" id="makeBtn" class="cta" disabled>게임 HTML 만들기</button>
+      <button type="button" id="testBtn" class="ghost" disabled>새 탭에서 테스트</button>
+    </div>
+
+    <p class="footnote" id="note">차트가 준비되면 이곳에 안내가 표시돼요.</p>
+  </section>
+
+  <p class="footnote" id="selfTest">자체 테스트 실행 중…</p>
+</div>
+
+<script>
+'use strict';
+
+/* =====================================================================
+   게임 템플릿 (Rhythmgame-main/index.html, 오디오 제거 + 자리표시자)
+   ===================================================================== */
+const TEMPLATE_B64 = "__TEMPLATE_B64__";
+
+/* =====================================================================
+   분석 설정 — 원본 게임과 동일한 3밴드 구조
+   ===================================================================== */
+const BANDS = [
+  { lo: 40,   hi: 160   },   // 0: low  / kick
+  { lo: 300,  hi: 3000  },   // 1: mid  / snare
+  { lo: 3000, hi: 10000 }    // 2: high / hat
+];
+const FRAME = 2048;          // FFT 창 크기
+const HOP   = 512;           // 프레임 간격
+
+const DIFF = {
+  easy:   { label: '쉬움',   k: 1.6, globalGap: 0.28, density: 1.6 },
+  normal: { label: '보통',   k: 1.1, globalGap: 0.17, density: 2.6 },
+  hard:   { label: '어려움', k: 0.7, globalGap: 0.11, density: 3.8 }
+};
+
+const MIN_NOTE_T = 0.30;     // 첫 노트는 0.30초 뒤부터
+const SNAP_TOL    = 0.42;    // 이 비율보다 크게 어긋나면 격자에 맞추지 않음
+const PHASE_WIN   = 0.030;   // 박자 격자 위 ±30 ms
+
+/* =====================================================================
+   상태
+   ===================================================================== */
+const state = {
+  file: null,
+  mime: '',
+  audioB64: null,
+  features: null,
+  detectedBpm: 128,
+  chart: [],
+  bpm: 128,
+  phase: 0,
+  diff: 'normal',
+  outUrl: null,
+  outName: ''
+};
+
+/* =====================================================================
+   DOM
+   ===================================================================== */
+const $ = (id) => document.getElementById(id);
+const dropEl = $('drop'), fileInput = $('file'), panelEl = $('panel');
+const fileNameEl = $('fileName'), fileMetaEl = $('fileMeta');
+const barEl = $('bar'), statusEl = $('status'), statsEl = $('stats');
+const sBpm = $('sBpm'), sNotes = $('sNotes'), sLen = $('sLen');
+const sL = [$('sL0'), $('sL1'), $('sL2')];
+const previewEl = $('preview');
+const makeBtn = $('makeBtn'), testBtn = $('testBtn'), noteEl = $('note');
+const bpmInput = $('bpmInput'), bpmAuto = $('bpmAuto'), diffSeg = $('diffSeg');
+const selfTestEl = $('selfTest');
+
+/* =====================================================================
+   유틸
+   ===================================================================== */
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
+}
+function fmtTime(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+function fmtSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / 1048576).toFixed(1) + ' MB';
+}
+function tick() { return new Promise((r) => setTimeout(r, 0)); }
+function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+
+function setStatus(text, pct, kind) {
+  statusEl.innerHTML = text;
+  statusEl.className = 'status' + (kind ? ' ' + kind : '');
+  if (typeof pct === 'number') barEl.style.width = clamp(pct, 0, 100).toFixed(1) + '%';
+}
+
+function mimeOf(file) {
+  const t = (file.type || '').toLowerCase();
+  if (t.indexOf('audio/') === 0) return t;
+  const ext = (file.name.split('.').pop() || '').toLowerCase();
+  const map = {
+    mp3: 'audio/mpeg', mpeg: 'audio/mpeg', wav: 'audio/wav', wave: 'audio/wav',
+    ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg',
+    m4a: 'audio/mp4', mp4: 'audio/mp4', aac: 'audio/aac',
+    flac: 'audio/flac', webm: 'audio/webm'
+  };
+  return map[ext] || 'audio/mpeg';
+}
+
+/* ArrayBuffer → base64 (청크 단위로 스택 오버플로 방지) */
+function toBase64(buf) {
+  const bytes = new Uint8Array(buf);
+  const CH = 0x8000;
+  const parts = [];
+  for (let i = 0; i < bytes.length; i += CH) {
+    parts.push(String.fromCharCode.apply(null, bytes.subarray(i, Math.min(i + CH, bytes.length))));
+  }
+  return btoa(parts.join(''));
+}
+
+/* =====================================================================
+   FFT (radix-2, in-place)
+   ===================================================================== */
+function makeFFT(n) {
+  const levels = Math.round(Math.log2(n));
+  const cos = new Float32Array(n / 2);
+  const sin = new Float32Array(n / 2);
+  for (let i = 0; i < n / 2; i++) {
+    cos[i] = Math.cos((2 * Math.PI * i) / n);
+    sin[i] = Math.sin((2 * Math.PI * i) / n);
+  }
+  const rev = new Uint32Array(n);
+  for (let i = 0; i < n; i++) {
+    let x = i, r = 0;
+    for (let j = 0; j < levels; j++) { r = (r << 1) | (x & 1); x >>= 1; }
+    rev[i] = r >>> 0;
+  }
+  return function fft(re, im) {
+    for (let i = 0; i < n; i++) {
+      const j = rev[i];
+      if (j > i) {
+        let t = re[i]; re[i] = re[j]; re[j] = t;
+        t = im[i]; im[i] = im[j]; im[j] = t;
+      }
+    }
+    for (let size = 2; size <= n; size <<= 1) {
+      const half = size >> 1, step = n / size;
+      for (let i = 0; i < n; i += size) {
+        for (let j = i, k = 0; j < i + half; j++, k += step) {
+          const l = j + half;
+          const tre = re[l] * cos[k] + im[l] * sin[k];
+          const tim = -re[l] * sin[k] + im[l] * cos[k];
+          re[l] = re[j] - tre; im[l] = im[j] - tim;
+          re[j] += tre;        im[j] += tim;
+        }
+      }
+    }
+  };
+}
+
+/* =====================================================================
+   1) 특징 추출 — 3밴드 에너지 → 온셋(음의 변화) 엔벨로프
+   ===================================================================== */
+async function extractFeatures(audioBuffer, onProgress) {
+  const sr = audioBuffer.sampleRate;
+  const nCh = audioBuffer.numberOfChannels;
+  const len = audioBuffer.length;
+  const mono = new Float32Array(len);
+  for (let c = 0; c < nCh; c++) {
+    const d = audioBuffer.getChannelData(c);
+    for (let i = 0; i < len; i++) mono[i] += d[i];
+  }
+  if (nCh > 1) for (let i = 0; i < len; i++) mono[i] /= nCh;
+
+  const hopSec = HOP / sr;
+  const binHz = sr / FRAME;
+  const nFrames = Math.max(1, Math.floor((len - FRAME) / HOP) + 1);
+  const bandBins = BANDS.map((b) => [
+    clamp(Math.ceil(b.lo / binHz), 1, FRAME / 2),
+    clamp(Math.floor(b.hi / binHz), 1, FRAME / 2)
+  ]);
+
+  const hann = new Float32Array(FRAME);
+  for (let i = 0; i < FRAME; i++) hann[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (FRAME - 1)));
+
+  const re = new Float32Array(FRAME);
+  const im = new Float32Array(FRAME);
+  const fft = makeFFT(FRAME);
+  const raw = [new Float32Array(nFrames), new Float32Array(nFrames), new Float32Array(nFrames)];
+
+  for (let f = 0; f < nFrames; f++) {
+    const off = f * HOP;
+    for (let i = 0; i < FRAME; i++) {
+      const idx = off + i;
+      re[i] = (idx < len ? mono[idx] : 0) * hann[i];
+      im[i] = 0;
+    }
+    fft(re, im);
+    for (let b = 0; b < 3; b++) {
+      const a = bandBins[b][0], z = bandBins[b][1];
+      let s = 0;
+      for (let k = a; k <= z; k++) {
+        const r = re[k], m = im[k];
+        s += Math.sqrt(r * r + m * m);
+      }
+      raw[b][f] = s;
+    }
+    if ((f & 127) === 0) {
+      onProgress(15 + (f / nFrames) * 45, '주파수 분석 중');
+      await tick();
+    }
+  }
+
+  onProgress(62, '음의 변화(온셋) 계산 중');
+  await tick();
+
+  const norm = [];
+  for (let b = 0; b < 3; b++) norm.push(normalize(flux(raw[b], hopSec), hopSec));
+
+  const combined = new Float32Array(nFrames);
+  for (let i = 0; i < nFrames; i++) combined[i] = norm[0][i] + norm[1][i] + norm[2][i];
+
+  const times = new Float32Array(nFrames);
+  for (let i = 0; i < nFrames; i++) times[i] = i * hopSec;
+
+  return { norm, combined, times, hopSec, duration: audioBuffer.duration, sampleRate: sr, nFrames };
+}
+
+/* 양의 변화(반파 정류) + 3프레임 평활 */
+function flux(bandE, hopSec) {
+  const n = bandE.length;
+  const f = new Float32Array(n);
+  for (let i = 1; i < n; i++) {
+    const d = bandE[i] - bandE[i - 1];
+    f[i] = d > 0 ? d : 0;
+  }
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const a = i > 0 ? f[i - 1] : f[i];
+    const c = i < n - 1 ? f[i + 1] : f[i];
+    out[i] = (a + f[i] + c) / 3;
+  }
+  return out;
+}
+
+/* 이동평균으로 나눠서 구간 음량과 무관하게 온셋 강도를 비교 가능하게 */
+function normalize(raw, hopSec) {
+  const n = raw.length;
+  const ps = new Float64Array(n + 1);
+  for (let i = 0; i < n; i++) ps[i + 1] = ps[i] + raw[i];
+  const globalMean = ps[n] / Math.max(1, n);
+  const floor = globalMean * 0.6 + 1e-12;
+  const half = Math.max(1, Math.round((1.2 / hopSec) / 2));
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const a = Math.max(0, i - half), b = Math.min(n, i + half + 1);
+    const m = (ps[b] - ps[a]) / (b - a);
+    out[i] = Math.min(12, raw[i] / (m + floor));
+  }
+  return out;
+}
+
+/* =====================================================================
+   2) 템포 감지 — 자기상관 + 음악적 BPM 선호 + 격자 정합도 보정
+   ===================================================================== */
+function detectBpm(env, times, hopSec) {
+  const n = env.length;
+  if (n < 16) return 128;
+  let mean = 0;
+  for (let i = 0; i < n; i++) mean += env[i];
+  mean /= n;
+
+  const minLag = Math.max(2, Math.round(60 / 200 / hopSec));
+  const maxLag = Math.min(n - 2, Math.round(60 / 45 / hopSec));
+  if (maxLag <= minLag + 2) return 128;
+
+  const ac = new Float64Array(maxLag + 1);
+  for (let lag = minLag; lag <= maxLag; lag++) {
+    let s = 0;
+    for (let i = 0; i + lag < n; i++) s += (env[i] - mean) * (env[i + lag] - mean);
+    ac[lag] = s / (n - lag);
+  }
+
+  let bestScore = -Infinity, bestBpm = 128;
+  for (let lag = minLag + 1; lag < maxLag; lag++) {
+    const y0 = ac[lag - 1], y1 = ac[lag], y2 = ac[lag + 1];
+    if (!(y1 >= y0 && y1 > y2)) continue;
+    const denom = y0 - 2 * y1 + y2;
+    const delta = denom !== 0 ? clamp(0.5 * (y0 - y2) / denom, -1, 1) : 0;
+    const bpm = 60 / ((lag + delta) * hopSec);
+    if (bpm < 45 || bpm > 200) continue;
+    const x = Math.log2(bpm / 128);
+    const prior = 0.35 + 0.65 * Math.exp(-(x * x) / (2 * 0.6 * 0.6));
+    const score = y1 * prior;
+    if (score > bestScore) { bestScore = score; bestBpm = bpm; }
+  }
+  return bestBpm;
+}
+
+/* 격자 위에 온셋 에너지가 얼마나 몰리는지 점수화 */
+function gridScore(env, times, period) {
+  const bins = Math.max(16, Math.round(period / 0.002));
+  const hist = new Float64Array(bins);
+  for (let i = 0; i < times.length; i++) {
+    let x = times[i] % period;
+    if (x < 0) x += period;
+    hist[Math.min(bins - 1, Math.floor((x / period) * bins))] += env[i];
+  }
+  const w = Math.max(1, Math.round((PHASE_WIN / period) * bins));
+  let best = 0;
+  for (let ph = 0; ph < bins; ph++) {
+    let s = 0;
+    for (let k = -w; k <= w; k++) {
+      let j = (ph + k) % bins;
+      if (j < 0) j += bins;
+      s += hist[j];
+    }
+    if (s > best) best = s;
+  }
+  return best;
+}
+
+/* 감지 BPM 근처에서 격자 정합도가 최대가 되도록 미세 조정 */
+function refineBpm(env, times, bpm) {
+  let best = bpm, bestS = -1;
+  for (let r = 0.96; r <= 1.0401; r += 0.002) {
+    const b = bpm * r;
+    const s = gridScore(env, times, 60 / b / 4);
+    if (s > bestS) { bestS = s; best = b; }
+  }
+  return best;
+}
+
+/* 16격자 위상 추정 (0 ~ period) */
+function estimatePhase(env, times, period) {
+  const bins = Math.max(16, Math.round(period / 0.002));
+  const hist = new Float64Array(bins);
+  for (let i = 0; i < times.length; i++) {
+    let x = times[i] % period;
+    if (x < 0) x += period;
+    hist[Math.min(bins - 1, Math.floor((x / period) * bins))] += env[i];
+  }
+  const w = Math.max(1, Math.round((PHASE_WIN / period) * bins));
+  let bestPh = 0, best = -1;
+  for (let ph = 0; ph < bins; ph++) {
+    let s = 0;
+    for (let k = -w; k <= w; k++) {
+      let j = (ph + k) % bins;
+      if (j < 0) j += bins;
+      s += hist[j];
+    }
+    if (s > best) { best = s; bestPh = ph; }
+  }
+  return ((bestPh + 0.5) / bins) * period;
+}
+
+/* =====================================================================
+   3) 피크(노트 후보) 추출
+   ===================================================================== */
+function pickPeaks(env, hopSec, k, minGap) {
+  const n = env.length;
+  if (n < 8) return [];
+  const ps = new Float64Array(n + 1);
+  const ps2 = new Float64Array(n + 1);
+  for (let i = 0; i < n; i++) {
+    ps[i + 1] = ps[i] + env[i];
+    ps2[i + 1] = ps2[i] + env[i] * env[i];
+  }
+  const W = Math.max(3, Math.round(0.30 / hopSec));
+  const minFrames = Math.max(2, Math.round(minGap / hopSec));
+  const out = [];
+  let lastIdx = -1e9;
+  for (let i = 2; i < n - 2; i++) {
+    const v = env[i];
+    if (v <= 0) continue;
+    if (!(v > env[i - 1] && v >= env[i + 1])) continue;
+    if (!(v > env[i - 2] && v >= env[i + 2])) continue;
+    const a = Math.max(0, i - W), b = Math.min(n, i + W + 1);
+    const c = b - a;
+    const s = ps[b] - ps[a], s2 = ps2[b] - ps2[a];
+    const mean = s / c;
+    const std = Math.sqrt(Math.max(0, s2 / c - mean * mean));
+    if (v < mean + k * std + 0.2) continue;
+    if (i - lastIdx < minFrames) continue;
+    out.push({ i, t: i * hopSec, v });
+    lastIdx = i;
+  }
+  return out;
+}
+
+/* =====================================================================
+   4) 차트 조립
+   ===================================================================== */
+function buildChart(F, cfg) {
+  const hopSec = F.hopSec;
+  const duration = F.duration;
+
+  let bpm = cfg.bpm || detectBpm(F.combined, F.times, hopSec);
+  if (!cfg.bpm) bpm = refineBpm(F.combined, F.times, bpm);
+  bpm = clamp(bpm, 40, 300);
+
+  const beat = 60 / bpm;
+  const period = beat / 4;                       // 16분음표 간격
+  const phase = estimatePhase(F.combined, F.times, period);
+  const beatPhase = phase % beat;
+
+  const d = DIFF[cfg.diff] || DIFF.normal;
+  const laneGap = Math.max(d.globalGap * 1.15, 0.1);
+
+  /* 후보 수집 (밴드별 피크 → 가장 센 밴드가 그 노트의 레인) */
+  const peaks = [];
+  for (let b = 0; b < 3; b++) {
+    const pk = pickPeaks(F.norm[b], hopSec, d.k, d.globalGap);
+    for (let j = 0; j < pk.length; j++) {
+      const p = pk[j];
+      const i = p.i;
+      let best = F.norm[0][i], lane = 0;
+      if (F.norm[1][i] > best) { best = F.norm[1][i]; lane = 1; }
+      if (F.norm[2][i] > best) lane = 2;
+      peaks.push({ t: p.t, i, str: F.combined[i], lane });
+    }
+  }
+  peaks.sort((a, b) => a.t - b.t);
+
+  /* 5-1. 너무 가까운 노트는 더 센 쪽만 남김 */
+  const step1 = [];
+  for (const p of peaks) {
+    const last = step1[step1.length - 1];
+    if (last && p.t - last.t < d.globalGap) {
+      if (p.str > last.str) step1[step1.length - 1] = p;
+      continue;
+    }
+    step1.push(p);
+  }
+
+  /* 5-2. 2초 구간마다 개수 상한 → 조용한 구간이 비지 않도록 */
+  const cap = Math.max(2, Math.round(d.density * 2));
+  const buckets = new Map();
+  for (const p of step1) {
+    const key = Math.floor(p.t / 2);
+    let arr = buckets.get(key);
+    if (!arr) { arr = []; buckets.set(key, arr); }
+    arr.push(p);
+  }
+  const step2 = [];
+  for (const arr of buckets.values()) {
+    if (arr.length > cap) {
+      arr.sort((a, b) => b.str - a.str);
+      arr.length = cap;
+      arr.sort((a, b) => a.t - b.t);
+    }
+    for (const p of arr) step2.push(p);
+  }
+  step2.sort((a, b) => a.t - b.t);
+
+  /* 5-3. 레인별 최소 간격 */
+  const lastLane = [-1, -1, -1];
+  const step3 = [];
+  for (const p of step2) {
+    if (p.t - lastLane[p.lane] < laneGap) continue;
+    lastLane[p.lane] = p.t;
+    step3.push(p);
+  }
+
+  /* 5-4. 16분음표 격자에 스냅 (많이 어긋나면 원본 시각 유지) */
+  const snapped = [];
+  for (const p of step3) {
+    if (p.t < MIN_NOTE_T || p.t > duration - 0.45) continue;
+    const q = phase + Math.round((p.t - phase) / period) * period;
+    const t = Math.abs(p.t - q) <= SNAP_TOL * period ? q : p.t;
+    snapped.push({ t, lane: p.lane, str: p.str });
+  }
+  snapped.sort((a, b) => a.t - b.t);
+
+  /* 5-5. 스냅 이후 겹침 정리 */
+  const chart = [];
+  const lastT = [-1, -1, -1];
+  let prev = -1;
+  const laneMin = Math.max(0.09, period * 0.5);
+  for (const p of snapped) {
+    if (prev >= 0 && p.t - prev < 0.055) continue;
+    if (p.t - lastT[p.lane] < laneMin) continue;
+    lastT[p.lane] = p.t;
+    prev = p.t;
+    chart.push([Math.round(p.t * 10000) / 10000, p.lane]);
+  }
+
+  return { chart, bpm, beat, beatPhase, duration };
+}
+
+/* =====================================================================
+   5) 게임 HTML 렌더링
+   ===================================================================== */
+function chartToLiteral(chart) {
+  const perLine = 8;
+  const lines = [];
+  for (let i = 0; i < chart.length; i += perLine) {
+    const slice = chart.slice(i, i + perLine)
+      .map(([t, lane]) => '[' + t + ',' + lane + ']')
+      .join(',');
+    lines.push('  ' + slice + (i + perLine < chart.length ? ',' : ''));
+  }
+  return '[\n' + lines.join('\n') + '\n]';
+}
+
+function renderGame(opt) {
+  let html = TEMPLATE_B64;
+  if (typeof html !== 'string' || !html) throw new Error('템플릿을 읽을 수 없어요.');
+  html = atob(html);
+  html = new TextDecoder('utf-8').decode(
+    Uint8Array.from(html, (c) => c.charCodeAt(0))
+  );
+
+  const name = esc(opt.title);
+  const analysis =
+    '<b>' + opt.bpm.toFixed(2) + ' BPM</b> · 난이도 ' + esc(DIFF[opt.diff].label) +
+    ' · <b>' + opt.chart.length + '개</b> 노트 · 0:00–' + fmtTime(opt.duration) + ' 구간<br>' +
+    '위 3가지 주파수 대역의 <b>소리 변화</b>를 감지해 만든 노트를 사용했어요.';
+
+  const put = (token, value) => {
+    const i = html.indexOf(token);
+    if (i < 0) throw new Error('자리표시자를 찾지 못했어요: ' + token);
+    html = html.slice(0, i) + value + html.slice(i + token.length);
+  };
+
+  put('__TITLE__', name + ' — 리듬게임');
+  put('__EYEBROW__', name);
+  put('__ANALYSIS__', analysis);
+  put('__CHART__', chartToLiteral(opt.chart));
+  put('__BEAT__', String(opt.beat));
+  put('__PHASE__', String(opt.beatPhase));
+  put('__SONG_END__', String(opt.duration));
+  put('__FADE_START__', String(Math.max(0, opt.duration - 0.95)));
+  put('__AUDIO_SRC__', opt.audioSrc);
+
+  if (/__[A-Z_]+__/.test(html)) {
+    const m = html.match(/__[A-Z_]+__/);
+    throw new Error('채워지지 않은 자리표시자가 남았어요: ' + m[0]);
+  }
+  return html;
+}
+
+function buildOutput() {
+  const F = state.features;
+  const cfg = { diff: state.diff, bpm: bpmInput.value ? parseFloat(bpmInput.value) : 0 };
+  if (cfg.bpm && !isFinite(cfg.bpm)) cfg.bpm = 0;
+  const r = buildChart(F, cfg);
+  const html = renderGame({
+    title: state.baseName,
+    chart: r.chart,
+    bpm: r.bpm,
+    beat: r.beat,
+    beatPhase: r.beatPhase,
+    duration: r.duration,
+    diff: state.diff,
+    audioSrc: 'data:' + state.mime + ';base64,' + state.audioB64
+  });
+  return { html, chart: r.chart, bpm: r.bpm, beat: r.beat, beatPhase: r.beatPhase, duration: r.duration };
+}
+
+/* =====================================================================
+   미리보기
+   ===================================================================== */
+function drawPreview() {
+  const c = previewEl;
+  const ctx = c.getContext('2d');
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = c.clientWidth || 300, h = c.clientHeight || 104;
+  c.width = Math.round(w * dpr);
+  c.height = Math.round(h * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const colors = ['#39e6ff', '#ff4d9d', '#ffd84a'];
+  const dur = state.features ? Math.max(0.1, state.features.duration) : 1;
+  const padX = 10;
+
+  if (state.features) {
+    const beat = state.beat || 0.5;
+    const phase = state.beatPhase || 0;
+    ctx.save();
+    for (let k = 0; ; k++) {
+      const t = phase + k * beat;
+      if (t > dur) break;
+      const x = padX + (t / dur) * (w - padX * 2);
+      const down = k % 4 === 0;
+      ctx.strokeStyle = down ? 'rgba(185,200,255,0.30)' : 'rgba(185,200,255,0.12)';
+      ctx.lineWidth = down ? 1.4 : 1;
+      ctx.beginPath();
+      ctx.moveTo(x, 6);
+      ctx.lineTo(x, h - 6);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(padX, h / 2);
+  ctx.lineTo(w - padX, h / 2);
+  ctx.stroke();
+  ctx.restore();
+
+  const laneY = [h * 0.26, h * 0.5, h * 0.74];
+  for (const [t, lane] of state.chart) {
+    const x = padX + (t / dur) * (w - padX * 2);
+    ctx.fillStyle = colors[lane];
+    ctx.shadowColor = colors[lane];
+    ctx.shadowBlur = 7;
+    ctx.beginPath();
+    ctx.arc(x, laneY[lane], 3.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+}
+
+function refreshStats() {
+  if (!state.features) return;
+  const chart = state.chart;
+  const counts = [0, 0, 0];
+  for (const [, lane] of chart) counts[lane]++;
+  sBpm.textContent = state.bpm.toFixed(2);
+  sNotes.textContent = chart.length;
+  sLen.textContent = fmtTime(state.features.duration);
+  for (let i = 0; i < 3; i++) sL[i].textContent = counts[i];
+  drawPreview();
+}
+
+function rebuild() {
+  if (!state.features) return;
+  try {
+    const out = buildOutput();
+    state.chart = out.chart;
+    state.bpm = out.bpm;
+    state.beat = out.beat;
+    state.beatPhase = out.beatPhase;
+    statsEl.classList.remove('hidden');
+    refreshStats();
+    const ok = out.chart.length >= 12;
+    makeBtn.disabled = !ok;
+    testBtn.disabled = !ok;
+    if (!ok) {
+      setStatus('<b>노트가 너무 적어요</b> (' + out.chart.length + '개). 난이도를 낮추거나 BPM을 확인해 보세요.', 100, 'error');
+      noteEl.className = 'footnote error';
+      noteEl.textContent = '조용한 곡이거나 분석이 잘 안 됐을 수 있어요. BPM을 직접 입력하면 격자가 맞아요.';
+    } else {
+      setStatus('<b>분석 완료</b> · ' + out.chart.length + '개 노트 · ' + out.bpm.toFixed(2) + ' BPM', 100, 'ok');
+      noteEl.className = 'footnote';
+      noteEl.textContent = '설정을 바꾸면 바로 다시 계산돼요. 마음에 들면 「게임 HTML 만들기」를 누르세요.';
+    }
+  } catch (err) {
+    setStatus('차트 만드는 중 오류: ' + esc(err.message), 100, 'error');
+  }
+}
+
+/* =====================================================================
+   파일 처리
+   ===================================================================== */
+async function handleFile(file) {
+  if (!file) return;
+  state.file = file;
+  state.baseName = (file.name.replace(/\.[^.]+$/, '') || 'song').trim() || 'song';
+  state.mime = mimeOf(file);
+  state.features = null;
+  state.chart = [];
+  makeBtn.disabled = true;
+  testBtn.disabled = true;
+  statsEl.classList.add('hidden');
+  if (state.outUrl) { URL.revokeObjectURL(state.outUrl); state.outUrl = null; }
+
+  dropEl.classList.add('hidden');
+  panelEl.classList.remove('hidden');
+  fileNameEl.textContent = file.name;
+  fileMetaEl.textContent = fmtSize(file.size) + ' · ' + state.mime;
+  noteEl.className = 'footnote';
+  noteEl.textContent = '분석 중에는 잠시만 기다려 주세요.';
+
+  try {
+    setStatus('<b>파일 읽는 중…</b> 0%', 2);
+    const buf = await file.arrayBuffer();
+    state.audioB64 = toBase64(buf);
+
+    setStatus('<b>오디오 해석 중…</b> 8%', 8);
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) throw new Error('이 브라우저는 오디오 해석을 지원하지 않아요.');
+    const ctx = new AC();
+    let audioBuffer;
+    try {
+      audioBuffer = await new Promise((res, rej) => {
+        const p = ctx.decodeAudioData(buf, res, rej);
+        if (p && typeof p.then === 'function') p.then(res, rej);
+      });
+    } finally {
+      try { ctx.close(); } catch (_) {}
+    }
+    if (!audioBuffer || !audioBuffer.length) throw new Error('오디오를 해석하지 못했어요.');
+
+    setStatus('<b>주파수 분석 준비 중…</b> 12%', 12);
+    state.features = await extractFeatures(audioBuffer, (pct, label) =>
+      setStatus(label + ' … <b>' + Math.round(pct) + '%</b>', pct));
+    state.detectedBpm = detectBpm(state.features.combined, state.features.times, state.features.hopSec);
+    bpmInput.value = '';
+    bpmAuto.classList.add('on');
+
+    fileMetaEl.textContent =
+      fmtSize(file.size) + ' · ' + state.mime + ' · ' +
+      state.features.sampleRate + ' Hz · ' + fmtTime(state.features.duration);
+
+    rebuild();
+  } catch (err) {
+    panelEl.classList.add('hidden');
+    dropEl.classList.remove('hidden');
+    setStatus('<b>실패</b> ' + esc(err.message), 100, 'error');
+    noteEl.className = 'footnote error';
+    noteEl.textContent = '다른 음악 파일(MP3, WAV 등)로 다시 시도해 보세요.';
+    alert('파일을 처리하지 못했어요.\n\n' + err.message);
+  }
+}
+
+/* =====================================================================
+   출력
+   ===================================================================== */
+function slug(s) {
+  return String(s).replace(/[\\/:*?"<>|]+/g, '_').replace(/\s+/g, ' ').trim();
+}
+
+function makeHtml(download) {
+  let out;
+  try {
+    out = buildOutput();
+  } catch (err) {
+    setStatus('HTML 만드는 중 오류: ' + esc(err.message), 100, 'error');
+    return null;
+  }
+  const blob = new Blob([out.html], { type: 'text/html;charset=utf-8' });
+  if (state.outUrl) URL.revokeObjectURL(state.outUrl);
+  state.outUrl = URL.createObjectURL(blob);
+  state.outName = slug(state.baseName) + ' 리듬게임.html';
+
+  if (download) {
+    const a = document.createElement('a');
+    a.href = state.outUrl;
+    a.download = state.outName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+  return out;
+}
+
+makeBtn.addEventListener('click', () => {
+  const out = makeHtml(true);
+  if (!out) return;
+  setStatus(
+    '<b>완성!</b> ' + esc(state.outName) + ' 파일을 내려받았어요. (' +
+    out.chart.length + '개 노트 · ' + out.bpm.toFixed(2) + ' BPM)',
+    100, 'ok'
+  );
+  noteEl.className = 'footnote ok';
+  noteEl.textContent = '내려받은 HTML 파일만 있으면 어디서든 열어볼 수 있어요. 음악 파일이 함께 필요 없어요.';
+  testBtn.disabled = false;
+});
+
+testBtn.addEventListener('click', () => {
+  const out = makeHtml(false);
+  if (!out) return;
+  const w = window.open(state.outUrl, '_blank', 'noopener');
+  if (w) {
+    setStatus('<b>새 탭에서 테스트 중…</b> A · S · D 키로 플레이해 보세요.', 100, 'ok');
+  } else {
+    setStatus('<b>팝업이 차단됐어요.</b> 「게임 HTML 만들기」로 내려받아 여세요.', 100, 'error');
+    noteEl.className = 'footnote error';
+    noteEl.textContent = '브라우저 주소창 옆 팝업 차단 아이콘에서 이 페이지를 허용하면 테스트 탭이 열려요.';
+  }
+});
+
+$('changeBtn').addEventListener('click', () => fileInput.click());
+
+/* =====================================================================
+   입력
+   ===================================================================== */
+dropEl.addEventListener('click', () => fileInput.click());
+dropEl.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); }
+});
+fileInput.addEventListener('change', () => {
+  if (fileInput.files && fileInput.files[0]) handleFile(fileInput.files[0]);
+  fileInput.value = '';
+});
+
+['dragenter', 'dragover'].forEach((ev) => {
+  window.addEventListener(ev, (e) => {
+    e.preventDefault();
+    dropEl.classList.add('hot');
+  });
+});
+['dragleave', 'drop'].forEach((ev) => {
+  window.addEventListener(ev, (e) => {
+    e.preventDefault();
+    if (ev === 'dragleave' && e.relatedTarget) return;
+    dropEl.classList.remove('hot');
+  });
+});
+window.addEventListener('drop', (e) => {
+  e.preventDefault();
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f) handleFile(f);
+});
+
+diffSeg.addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-diff]');
+  if (!btn) return;
+  state.diff = btn.dataset.diff;
+  for (const b of diffSeg.querySelectorAll('button')) b.classList.toggle('on', b === btn);
+  rebuild();
+});
+
+let bpmTimer = null;
+bpmInput.addEventListener('input', () => {
+  bpmAuto.classList.toggle('on', !bpmInput.value);
+  clearTimeout(bpmTimer);
+  bpmTimer = setTimeout(rebuild, 220);
+});
+bpmAuto.addEventListener('click', () => {
+  bpmInput.value = '';
+  bpmAuto.classList.add('on');
+  rebuild();
+});
+
+window.addEventListener('resize', () => { if (state.features) drawPreview(); });
+
+/* =====================================================================
+   자체 테스트 — 합성 클릭 트랙으로 파이프라인 검증 (파일 없이 실행)
+   ===================================================================== */
+function addBurst(d, sr, t0, freq, decay, amp) {
+  const start = Math.floor(t0 * sr);
+  const n = Math.floor(decay * sr * 5);
+  for (let i = 0; i < n; i++) {
+    const idx = start + i;
+    if (idx < 0) continue;
+    if (idx >= d.length) break;
+    const env = Math.exp(-i / (decay * sr));
+    d[idx] += Math.sin((2 * Math.PI * freq * i) / sr) * env * amp;
+  }
+}
+
+function makeTestBuffer() {
+  const sr = 44100, dur = 16;
+  const buf = new AudioBuffer({ length: sr * dur, numberOfChannels: 1, sampleRate: sr });
+  const d = buf.getChannelData(0);
+  const beat = 60 / 128;
+  for (let b = 0; b * beat < dur; b++) {
+    const t0 = b * beat;
+    addBurst(d, sr, t0, 60, 0.10, 0.9);                 // 킥 (LOW)
+    if (b % 2 === 1) {                                   // 스네어 (MID)
+      addBurst(d, sr, t0, 420, 0.07, 0.45);
+      addBurst(d, sr, t0, 950, 0.07, 0.35);
+      addBurst(d, sr, t0, 1900, 0.06, 0.25);
+    }
+    for (let h = 0; h < 2; h++) {                        // 하이햇 (HIGH)
+      const th = t0 + (h * beat) / 2;
+      addBurst(d, sr, th, 6200, 0.03, 0.22);
+      addBurst(d, sr, th, 9000, 0.03, 0.18);
+    }
+  }
+  return buf;
+}
+
+async function selfTest() {
+  try {
+    if (typeof AudioBuffer === 'undefined') throw new Error('AudioBuffer 미지원');
+    const buf = makeTestBuffer();
+    const F = await extractFeatures(buf, () => {});
+    const r = buildChart(F, { diff: 'normal', bpm: 0 });
+    const errs = [];
+
+    const octaves = [1, 2, 4, 0.5, 0.25];
+    const okBpm = octaves.some((m) => Math.abs(r.bpm - 128 * m) / (128 * m) < 0.03);
+    if (!okBpm) errs.push('BPM ' + r.bpm.toFixed(2));
+    if (r.chart.length < 24 || r.chart.length > 600) errs.push('노트 수 ' + r.chart.length);
+    const lanes = new Set(r.chart.map((n) => n[1]));
+    if (lanes.size < 3) errs.push('레인 ' + lanes.size + '개만 사용');
+
+    const html = renderGame({
+      title: 'SELF TEST', chart: r.chart, bpm: r.bpm, beat: r.beat,
+      beatPhase: r.beatPhase, duration: r.duration, diff: 'normal',
+      audioSrc: 'data:audio/wav;base64,AAAA'
+    });
+    if (/__[A-Z_]+__/.test(html)) errs.push('미채움 자리표시자');
+    if (html.indexOf('data:audio/wav;base64,AAAA') < 0) errs.push('오디오 미교체');
+    if (html.indexOf('const CHART = [') < 0) errs.push('차트 미교체');
+
+    if (errs.length) throw new Error(errs.join(', '));
+    selfTestEl.textContent = '자체 테스트 통과 ✓ (합성 트랙 → ' + r.bpm.toFixed(2) + ' BPM · ' + r.chart.length + '개 노트 · 3레인)';
+    selfTestEl.className = 'footnote ok';
+  } catch (err) {
+    selfTestEl.textContent = '자체 테스트 실패 ✗ — ' + err.message;
+    selfTestEl.className = 'footnote error';
+  }
+}
+
+selfTest();
+</script>
+</body>
+</html>
